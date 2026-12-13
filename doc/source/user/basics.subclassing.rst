@@ -663,6 +663,25 @@ implementation.  The full signature, including what ufuncs pass as
 *context*, is documented in the reference entry for
 :obj:`~numpy.class.__array_wrap__`.
 
+Since NumPy 2.0, ``__array_wrap__`` also receives a ``return_scalar``
+argument, so the signature of an override should be
+``__array_wrap__(self, arr, context=None, return_scalar=False)``.
+It is ``True`` when the result is 0-d and NumPy would return a scalar for a
+plain ndarray, e.g. for ``obj.sum()`` or other reductions without ``out``.
+Without special handling a subclass returns a 0-d instance of itself in
+that case.  To get a scalar like ndarray does, return ``arr[()]``:
+
+>>> class ScalarSubClass(np.ndarray):
+...     def __array_wrap__(self, arr, context=None, return_scalar=False):
+...         if return_scalar:
+...             return arr[()]
+...         return super().__array_wrap__(arr, context, return_scalar)
+>>> obj = np.arange(5).view(ScalarSubClass)
+>>> obj.sum()
+np.int64(10)
+>>> obj + 1
+ScalarSubClass([1, 2, 3, 4, 5])
+
 Which ``__array_wrap__`` gets called when a ufunc receives inputs of
 several different subclasses is decided by the
 :obj:`~numpy.class.__array_priority__` attribute: the input with the
